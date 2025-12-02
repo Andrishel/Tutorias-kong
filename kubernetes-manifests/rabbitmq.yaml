@@ -1,0 +1,68 @@
+# kubernetes-manifests/rabbitmq.yaml
+
+# 1. Persistent Volume Claim (PVC) - Para que los datos persistan
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rabbitmq-pv-claim
+  labels:
+    app: rabbitmq
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+# 2. Service (ClusterIP) - Para que los microservicios puedan conectarse
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq # Usado en las variables RABBITMQ_URL de los MS
+  labels:
+    app: rabbitmq
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+    - protocol: TCP
+      port: 5672
+      targetPort: 5672
+  type: ClusterIP
+---
+# 3. Deployment - El contenedor de RabbitMQ
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq-deployment
+  labels:
+    app: rabbitmq
+spec:
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      # --- ESTRUCTURA CORREGIDA: containers va bajo spec ---
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.12-management-alpine # Imagen con interfaz de gestión
+          ports:
+            - containerPort: 5672 # Puerto de mensajería
+            - containerPort: 15672 # Puerto de gestión web
+          env:
+            # Credenciales usadas en los MS (amqp://user:password@rabbitmq:5672)
+            - name: RABBITMQ_DEFAULT_USER
+              value: user
+            - name: RABBITMQ_DEFAULT_PASS
+              value: password
+          volumeMounts:
+            - mountPath: /var/lib/rabbitmq/mnesia
+              name: rabbitmq-storage
+      volumes:
+        - name: rabbitmq-storage
+          persistentVolumeClaim:
+            claimName: rabbitmq-pv-claim
